@@ -56,6 +56,26 @@ class BloomFilter {
     for (; first != last; ++first) Add(*first);
   }
 
+  bool IsInitialized() const { return !bits_.empty(); }
+
+  bool CompatibleWith(const BloomFilter& other) const {
+    return bits_.size() == other.bits_.size() && k_ == other.k_;
+  }
+
+  template <typename InputIterator>
+  bool MaybeContainsAll(InputIterator first, InputIterator last) const {
+    for (; first != last; ++first) {
+      if (!MaybeContains(*first)) return false;
+    }
+    return true;
+  }
+
+  std::size_t OccupiedBitCount() const {
+    std::size_t set = 0;
+    for (auto byte : bits_) set += std::popcount(static_cast<unsigned int>(byte));
+    return set;
+  }
+
   bool MaybeContains(std::string_view key) const {
     if (bits_.empty()) return true;
     auto [h1, h2] = Hash(key);

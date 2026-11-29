@@ -55,11 +55,34 @@ class SlottedPage {
 
   // Nonmutating preflight includes reclaimable tuple bytes and reusable directory slots.
   static bool CanInsert(const Page* page,std::uint16_t size) {
+    if (size == 0) return true;
     const auto available=page->FreeSpace()+ReclaimableBytes(page);
     for(std::uint16_t i=0;i<page->Header()->slot_count;++i)
       if(ReadSlot(page,i).flags&kSlotEmpty)return available>=size;
     return available>=static_cast<std::size_t>(size)+kSlotSize;
   }
+
+  static std::size_t SlotDirectoryBytes(const Page* page) {
+    return static_cast<std::size_t>(page->Header()->slot_count) * kSlotSize;
+  }
+
+  static std::size_t EmptySlotCount(const Page* page) {
+    std::size_t empty = 0;
+    for (std::uint16_t i = 0; i < page->Header()->slot_count; ++i)
+      if (ReadSlot(page, i).flags & kSlotEmpty) ++empty;
+    return empty;
+  }
+
+  static bool IsSlotLive(const Page* page, std::uint16_t slot_id) {
+    if (slot_id >= page->Header()->slot_count) return false;
+    return !(ReadSlot(page, slot_id).flags & kSlotEmpty);
+  }
+
+  static std::size_t MaxInsertableBytes(const Page* page) {
+    return page->FreeSpace() + ReclaimableBytes(page);
+  }
+
+  static bool HasReclaimableSpace(const Page* page) { return ReclaimableBytes(page) > 0; }
 
   static std::optional<std::uint16_t> Insert(Page* page, const std::uint8_t* data, std::uint16_t size) {
     auto* h = page->Header();

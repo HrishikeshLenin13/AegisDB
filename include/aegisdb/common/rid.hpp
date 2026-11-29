@@ -12,6 +12,8 @@ struct RID {
   std::uint32_t page_id = kInvalidPageId;
   std::uint16_t slot_id = 0;
 
+  static RID Invalid() { return RID{}; }
+
   bool Valid() const { return page_id != kInvalidPageId; }
 
   bool operator==(const RID& o) const { return page_id == o.page_id && slot_id == o.slot_id; }
