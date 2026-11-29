@@ -41,9 +41,9 @@ class BloomFilter {
   }
 
   void Add(std::string_view key) {
-    auto [h1, h2] = Hash(key);
     const std::size_t m = bits_.size() * 8;
     if (m == 0) return;
+    auto [h1, h2] = Hash(key);
     for (int i = 0; i < k_; ++i) {
       std::size_t bit = static_cast<std::size_t>((h1 + static_cast<std::uint64_t>(i) * h2) % m);
       bits_[bit / 8] |= static_cast<std::uint8_t>(1u << (bit % 8));
