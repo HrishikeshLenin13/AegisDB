@@ -4,12 +4,16 @@
 #include "aegisdb/index/extendible_hash.hpp"
 #include "aegisdb/storage/slotted_page.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <stdexcept>
 #include <limits>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace aegisdb;
@@ -150,6 +154,60 @@ static void TestSqlAndOptimizer() {
   CHECK(ordered.rows[0].values[0].i64 == 3);
 }
 
+using KeyPayload = std::pair<int, int>;
+
+class JoinRowsExec : public Executor {
+ public:
+  explicit JoinRowsExec(std::vector<KeyPayload> rows) : rows_(std::move(rows)) {}
+
+  void Init() override { i_ = 0; }
+
+  bool Next(Tuple* out) override {
+    if (i_ == rows_.size()) return false;
+    const auto [key, payload] = rows_[i_++];
+    out->values = {Value::Integer(key), Value::Integer(payload)};
+    return true;
+  }
+
+  const Schema& OutputSchema() const override { return schema_; }
+
+ private:
+  std::vector<KeyPayload> rows_;
+  Schema schema_{{Column{"key"}, Column{"payload"}}};
+  std::size_t i_ = 0;
+};
+
+static void TestSortMergeJoinDuplicateRuns() {
+  auto left = std::make_unique<JoinRowsExec>(
+      std::vector<KeyPayload>{{3, 30}, {2, 20}, {2, 21}, {1, 10}, {6, 60}});
+  auto right = std::make_unique<JoinRowsExec>(
+      std::vector<KeyPayload>{{3, 300}, {2, 200}, {3, 301}, {0, 0}, {2, 201}});
+  SortMergeJoinExec join(std::move(left), std::move(right), 0, 0, {});
+
+  const std::vector<KeyPayload> expected{{20, 200}, {20, 201}, {21, 200},
+                                         {21, 201}, {30, 300}, {30, 301}};
+  for (int pass = 0; pass < 2; ++pass) {
+    join.Init();
+    Tuple row;
+    std::vector<KeyPayload> matches;
+    while (join.Next(&row)) {
+      CHECK(row.Size() == 4);
+      CHECK(row[0] == row[2]);
+      matches.emplace_back(row[1].i64, row[3].i64);
+    }
+    std::sort(matches.begin(), matches.end());
+    CHECK(matches == expected);
+    CHECK(!join.Next(&row));
+  }
+
+  SortMergeJoinExec empty_join(
+      std::make_unique<JoinRowsExec>(std::vector<KeyPayload>{{3, 30}}),
+      std::make_unique<JoinRowsExec>(std::vector<KeyPayload>{}), 0, 0, {});
+  empty_join.Init();
+  Tuple row;
+  CHECK(!empty_join.Next(&row));
+}
+
 static void TestMvccAndWal() {
   auto path = Tmp("mvcc");
   {
@@ -178,6 +236,7 @@ int main() {
   TestHashAndBloom();
   TestBloomInvalidProbability();
   TestSqlAndOptimizer();
+  TestSortMergeJoinDuplicateRuns();
   TestMvccAndWal();
   if (g_fails) {
     std::cerr << g_fails << " assertion(s) failed\n";
