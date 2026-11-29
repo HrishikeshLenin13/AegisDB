@@ -392,51 +392,39 @@ class SortMergeJoinExec : public Executor {
     ri_ = 0;
   }
   bool Next(Tuple* out) override {
-    while (has_l_ && has_r_) {
-      int c = l_.values[static_cast<std::size_t>(lc_)].Compare(r_.values[static_cast<std::size_t>(rc_)]);
-      if (c < 0) {
-        has_l_ = left_->Next(&l_);
-        rbuf_.clear();
-        continue;
-      }
-      if (c > 0) {
-        has_r_ = right_->Next(&r_);
-        rbuf_.clear();
-        continue;
-      }
+    const auto lc = static_cast<std::size_t>(lc_);
+    const auto rc = static_cast<std::size_t>(rc_);
+    while (has_l_) {
       if (rbuf_.empty()) {
-        Value key = r_.values[static_cast<std::size_t>(rc_)];
-        rbuf_.push_back(r_);
-        while (true) {
-          Tuple n;
-          if (!right_->Next(&n)) {
-            has_r_ = false;
-            break;
-          }
-          if (n.values[static_cast<std::size_t>(rc_)].Compare(key) != 0) {
-            r_ = n;
-            has_r_ = true;
-            break;
-          }
-          rbuf_.push_back(n);
-        }
-        ri_ = 0;
-      }
-      if (ri_ < rbuf_.size()) {
-        out->values = l_.values;
-        out->values.insert(out->values.end(), rbuf_[ri_].values.begin(), rbuf_[ri_].values.end());
-        ++ri_;
-        if (ri_ == rbuf_.size()) {
+        if (!has_r_) return false;
+        const Value& key = l_.values[lc];
+        const int c = key.Compare(r_.values[rc]);
+        if (c < 0) {
           has_l_ = left_->Next(&l_);
-          if (has_l_ && l_.values[static_cast<std::size_t>(lc_)].Compare(rbuf_[0].values[static_cast<std::size_t>(rc_)]) ==
-                            0) {
-            ri_ = 0;
-          } else {
-            rbuf_.clear();
-          }
+          continue;
         }
-        return true;
+        if (c > 0) {
+          has_r_ = right_->Next(&r_);
+          continue;
+        }
+        do {
+          rbuf_.push_back(std::move(r_));
+          has_r_ = right_->Next(&r_);
+        } while (has_r_ && key.Compare(r_.values[rc]) == 0);
       }
+
+      // Lookahead may now point to a different key or EOF. Drain this right
+      // run once for every matching left row before consulting lookahead.
+      out->values = l_.values;
+      out->values.insert(out->values.end(), rbuf_[ri_].values.begin(), rbuf_[ri_].values.end());
+      if (++ri_ == rbuf_.size()) {
+        has_l_ = left_->Next(&l_);
+        ri_ = 0;
+        if (!has_l_ || l_.values[lc].Compare(rbuf_.front().values[rc]) != 0) {
+          rbuf_.clear();
+        }
+      }
+      return true;
     }
     return false;
   }
