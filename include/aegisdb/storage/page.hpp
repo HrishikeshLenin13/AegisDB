@@ -78,6 +78,12 @@ class Page {
   }
 
   std::uint32_t GetPageId() const { return Header()->page_id; }
+  PageType GetPageType() const { return Header()->type; }
+  bool HasValidMagic() const { return Header()->magic == kMagic; }
+  bool IsHeapPage() const { return GetPageType() == PageType::Heap; }
+  std::uint16_t UsedTupleRegionBytes() const {
+    return static_cast<std::uint16_t>(kPageSize - Header()->free_end);
+  }
   std::uint64_t GetLsn() const { return Header()->lsn; }
   void SetLsn(std::uint64_t lsn) { Header()->lsn = lsn; }
 

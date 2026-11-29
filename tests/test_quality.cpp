@@ -234,4 +234,46 @@ aegisdb::RID a{1024u,512},b=a;assert(a.Valid()&&a==b&&!(a<b));assert(a.ToString(
   { // record-id-and-page-lifecycle-9999-42
 aegisdb::RID a{9999u,42},b=a;assert(a.Valid()&&a==b&&!(a<b));assert(a.ToString()=="(9999,42)");assert(aegisdb::RIDHash{}(a)==aegisdb::RIDHash{}(b));Page p;P::Init(&p,9999u);p.Pin();p.SetRef(true);p.SetLsn(123);assert(p.GetPageId()==9999u&&p.PinCount()==1&&p.Ref());p.Unpin();p.Reset();assert(p.PinCount()==0&&!p.Ref()&&!p.IsDirty());assert(p.GetPageId()==aegisdb::kInvalidPageId);assert(p.FreeSpace()==aegisdb::kPageSize-aegisdb::kPageHeaderSize);
   }
+  { // record-identifier-invalid-factory
+assert(!aegisdb::RID::Invalid().Valid());assert(aegisdb::RID::Invalid().page_id==aegisdb::kInvalidPageId);
+  }
+  { // page-type-and-magic-observability
+Page p;p.Init(3,aegisdb::PageType::Heap);assert(p.GetPageType()==aegisdb::PageType::Heap);assert(p.IsHeapPage()&&p.HasValidMagic());p.Header()->magic=0;assert(!p.HasValidMagic());
+  }
+  { // page-used-tuple-region-bytes-track-free-end
+Page p;P::Init(&p,4);std::uint8_t b=9;P::Insert(&p,&b,1);assert(p.UsedTupleRegionBytes()==aegisdb::kPageSize-p.Header()->free_end);
+  }
+  { // bloom-initialized-and-compatible-diagnostics
+Bloom a(50),b(50),c(100);assert(a.IsInitialized()&&!Bloom{}.IsInitialized());assert(a.CompatibleWith(b));assert(!a.CompatibleWith(c));
+  }
+  { // bloom-maybe-contains-all-range
+Bloom b(100);std::vector<std::string> keys={"one","two","three"};b.AddRange(keys.begin(),keys.end());assert(b.MaybeContainsAll(keys.begin(),keys.end()));
+  }
+  { // bloom-occupied-bit-count-matches-fill-ratio
+Bloom b(100);assert(b.OccupiedBitCount()==0);b.Add("x");assert(b.OccupiedBitCount()>0&&b.OccupiedBitCount()<=b.BitCount());
+  }
+  { // slotted-zero-byte-preflight-and-insert
+Page p;P::Init(&p,5);assert(P::CanInsert(&p,0));std::uint8_t pad=0;auto id=P::Insert(&p,&pad,0);assert(id&&P::LiveBytes(&p)==0&&P::IsSlotLive(&p,*id));
+  }
+  { // slotted-slot-directory-byte-accounting
+Page p;P::Init(&p,6);std::uint8_t b=1;P::Insert(&p,&b,1);assert(P::SlotDirectoryBytes(&p)==aegisdb::kSlotSize);
+  }
+  { // slotted-empty-slot-count-after-delete
+Page p;P::Init(&p,6);std::uint8_t b=1;auto a=P::Insert(&p,&b,1);assert(P::Insert(&p,&b,1));P::Delete(&p,*a);assert(P::EmptySlotCount(&p)==1&&P::LiveTupleCount(&p)==1);
+  }
+  { // slotted-live-slot-guard-rejects-deleted
+Page p;P::Init(&p,6);std::uint8_t b=1;auto id=P::Insert(&p,&b,1);assert(P::IsSlotLive(&p,*id));P::Delete(&p,*id);assert(!P::IsSlotLive(&p,*id)&&!P::IsSlotLive(&p,999));
+  }
+  { // slotted-max-insertable-bytes-excludes-directory-growth
+Page p;P::Init(&p,6);assert(P::MaxInsertableBytes(&p)==p.FreeSpace());std::vector<std::uint8_t> data(100,2);while(P::Insert(&p,data.data(),100)){};assert(P::MaxInsertableBytes(&p)<100);
+  }
+  { // slotted-reclaimable-space-flag-after-shrink
+Page p;P::Init(&p,6);std::vector<std::uint8_t> data(40,3);auto id=P::Insert(&p,data.data(),40);assert(!P::HasReclaimableSpace(&p));P::Update(&p,*id,data.data(),10);assert(P::HasReclaimableSpace(&p));
+  }
+  { // slotted-lifecycle-payload-4
+Page p;P::Init(&p,77,11,88);std::vector<std::uint8_t> value(4,7),other(5,9);auto a=P::Insert(&p,value.data(),4);auto b=P::Insert(&p,other.data(),5);assert(a&&b);assert(P::Read(&p,*a).value()==value);assert(P::Update(&p,*a,other.data(),5));assert(P::Read(&p,*a).value()==other);assert(P::Delete(&p,*b));P::Compact(&p);assert(P::Read(&p,*a).value()==other);assert(!P::Read(&p,*b));assert(P::LiveTupleCount(&p)==1);assert(P::LiveBytes(&p)==5);assert(P::ReclaimableBytes(&p)==0);assert(p.Header()->prev_page==11&&p.Header()->next_page==88);
+  }
+  { // bloom-compatible-configuration-4-0_01
+Bloom a(4,0.01),b(4,0.01);assert(a.BitCount()==b.BitCount()&&a.HashCount()==b.HashCount());assert(a.BitCount()>0&&a.HashCount()>0);for(int i=0;i<20;i++)a.Add(std::to_string(i));b.MergeFrom(a);for(int i=0;i<20;i++)assert(b.MaybeContains(std::to_string(i)));assert(b.Count()==20&&a.Count()==20);assert(b.FillRatio()==a.FillRatio());assert(b.EstimatedFalsePositiveRate()>=0&&b.EstimatedFalsePositiveRate()<=1);b.Reset(4,0.01);assert(b.Empty()&&b.FillRatio()==0);assert(b.BitCount()==a.BitCount());
+  }
 }
