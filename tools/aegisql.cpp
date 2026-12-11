@@ -14,7 +14,13 @@ int main(int argc, char** argv) {
     std::cout << "aegisql> " << std::flush;
     while (std::getline(std::cin, line)) {
       if (line == ".quit" || line == ".exit") break;
+      if (line == ".clear") {
+        sql.clear();
+        std::cout << "aegisql> " << std::flush;
+        continue;
+      }
       if (line == ".help") {
+        std::cout << "Shell commands: .help, .clear (discard pending SQL), .quit, .exit\n";
         std::cout << "Commands: EXPLAIN, CREATE TABLE/INDEX, INSERT, SELECT, BEGIN/COMMIT/ROLLBACK, ANALYZE\n";
         std::cout << "aegisql> " << std::flush;
         continue;

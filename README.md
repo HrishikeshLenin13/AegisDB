@@ -75,6 +75,13 @@ C++20, Clang or GCC. SQLite is linked only into `bench_tpch`.
 make            # or: cmake -B build && cmake --build build
 ```
 
+## Try the SQL shell
+
+Run `./aegisql ./demo` to open the database at `./demo.aegis`. End a SQL
+statement with a semicolon. At the continuation prompt, enter `.clear` to
+discard the unfinished statement and return to a fresh prompt. Enter `.help`
+for the shell commands or `.quit` to exit.
+
 ## Reusing Bloom filters
 
 `BloomFilter::Clear()` removes inserted entries while retaining the allocated capacity and hash count. Reuse the filter with `Add()` afterward. An uninitialized filter remains conservative and returns `true` for possible membership.
