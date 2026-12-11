@@ -86,3 +86,6 @@ make            # or: cmake -B build && cmake --build build
 - [Feature usage and API contracts](docs/RECENT_IMPROVEMENTS.md)
 - [Troubleshooting and recovery](docs/TROUBLESHOOTING.md)
 - [Contributor checks and change review](docs/CONTRIBUTOR_CHECKLIST.md)
+
+The auxiliary binaries built by `make test` use a unique temporary directory
+per run and are removed on exit. Set `TMPDIR` to choose its parent directory.

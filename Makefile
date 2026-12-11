@@ -18,22 +18,25 @@ bench_tpch: bench/bench_tpch.cpp $(HEADERS)
 
 test: aegis_test
 	./aegis_test
-	$(CXX) $(CXXFLAGS) tests/test_bloom_clear.cpp -o /tmp/aegis-bloom-clear-test
-	/tmp/aegis-bloom-clear-test
-	$(CXX) $(CXXFLAGS) tests/test_bloom_capacity.cpp -o /tmp/aegis-bloom-capacity-test
-	/tmp/aegis-bloom-capacity-test
-	$(CXX) $(CXXFLAGS) tests/test_bloom_round2.cpp -o /tmp/aegis-bloom-round2-test
-	/tmp/aegis-bloom-round2-test
-	$(CXX) $(CXXFLAGS) tests/test_slotted_round3.cpp -o /tmp/aegis-slotted-round3
-	/tmp/aegis-slotted-round3
-	$(CXX) $(CXXFLAGS) tests/test_completion.cpp -o /tmp/aegis-completion-contracts
-	/tmp/aegis-completion-contracts
-	$(CXX) $(CXXFLAGS) tests/test_quality.cpp -o /tmp/aegis-quality-contracts
-	/tmp/aegis-quality-contracts
-	$(CXX) $(CXXFLAGS) tests/test_compact_allocations.cpp -o /tmp/aegis-compact-allocation
-	/tmp/aegis-compact-allocation
-	$(CXX) $(CXXFLAGS) tests/test_insert_preflight.cpp -o /tmp/aegis-insert-preflight
-	/tmp/aegis-insert-preflight
+	@set -eu; \
+	test_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/aegis-tests.XXXXXX"); \
+	trap 'rm -rf "$$test_dir"' EXIT; \
+	$(CXX) $(CXXFLAGS) tests/test_bloom_clear.cpp -o "$$test_dir/aegis-bloom-clear-test"; \
+	"$$test_dir/aegis-bloom-clear-test"; \
+	$(CXX) $(CXXFLAGS) tests/test_bloom_capacity.cpp -o "$$test_dir/aegis-bloom-capacity-test"; \
+	"$$test_dir/aegis-bloom-capacity-test"; \
+	$(CXX) $(CXXFLAGS) tests/test_bloom_round2.cpp -o "$$test_dir/aegis-bloom-round2-test"; \
+	"$$test_dir/aegis-bloom-round2-test"; \
+	$(CXX) $(CXXFLAGS) tests/test_slotted_round3.cpp -o "$$test_dir/aegis-slotted-round3"; \
+	"$$test_dir/aegis-slotted-round3"; \
+	$(CXX) $(CXXFLAGS) tests/test_completion.cpp -o "$$test_dir/aegis-completion-contracts"; \
+	"$$test_dir/aegis-completion-contracts"; \
+	$(CXX) $(CXXFLAGS) tests/test_quality.cpp -o "$$test_dir/aegis-quality-contracts"; \
+	"$$test_dir/aegis-quality-contracts"; \
+	$(CXX) $(CXXFLAGS) tests/test_compact_allocations.cpp -o "$$test_dir/aegis-compact-allocation"; \
+	"$$test_dir/aegis-compact-allocation"; \
+	$(CXX) $(CXXFLAGS) tests/test_insert_preflight.cpp -o "$$test_dir/aegis-insert-preflight"; \
+	"$$test_dir/aegis-insert-preflight"
 
 bench: bench_tpch
 	./bench_tpch 1
